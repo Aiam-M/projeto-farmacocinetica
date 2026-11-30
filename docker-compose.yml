@@ -1,0 +1,41 @@
+# Serviços: postgres, pk-service (FastAPI + SymPy) e backend (Spring Boot).
+# O frontend (React) será adicionado pela pessoa responsável: basta apontar para http://localhost:8080
+# (CORS já liberado para localhost:5173 e localhost:3000 — ajuste em CORS_ORIGENS).
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pkdose}
+      POSTGRES_USER: ${POSTGRES_USER:-pkdose}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pkdose}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pkdose} -d ${POSTGRES_DB:-pkdose}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pk-service:
+    build: ./pk-service
+    ports:
+      - "8000:8000"
+
+  backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pk-service:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-pkdose}
+      DB_USER: ${POSTGRES_USER:-pkdose}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-pkdose}
+      PK_SERVICE_URL: http://pk-service:8000
+      CORS_ORIGENS: ${CORS_ORIGENS:-http://localhost:5173,http://localhost:3000}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: pk-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pkdose}
+    username: ${DB_USER:pkdose}
+    password: ${DB_PASSWORD:pkdose}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+# Parâmetros do sistema (todos configuráveis por variável de ambiente)
+pk:
+  service-url: ${PK_SERVICE_URL:http://localhost:8000}
+  timeout-ms: ${PK_TIMEOUT_MS:15000}
+  tau-min-h: 1
+  tau-max-h: 48
+  # TFG muito baixa: limita tau_max e emite aviso
+  tfg-baixa-limite-ml-min: 30
+  tfg-baixa-tau-max-h: 24
+  # Faixas plausíveis (fora delas: HTTP 422)
+  peso-min-kg: 2
+  peso-max-kg: 300
+  idade-min-anos: 0
+  idade-max-anos: 120
+  creatinina-min-mg-dl: 0.2
+  creatinina-max-mg-dl: 15
+  cors-origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:3000}
+
+logging:
+  level:
+    com.pkdose: INFO
