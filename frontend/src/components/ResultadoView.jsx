@@ -36,6 +36,56 @@ function JanelaTau({ tauB, tauA, tau }) {
   );
 }
 
+/** Procura trechos da curva acima do limiar tóxico (e, em dose única, se nunca chega ao eficaz). */
+function analisarCurva(pontos, limite) {
+  if (!Array.isArray(pontos) || pontos.length < 2 || limite == null) return null;
+  let pico = pontos[0];
+  let primeiro = null;
+  let acima = 0;
+  for (let i = 0; i < pontos.length; i++) {
+    const p = pontos[i];
+    if (p.c > pico.c) pico = p;
+    if (p.c > limite && primeiro === null) primeiro = p.t;
+    if (i > 0) {
+      const q = pontos[i - 1];
+      if ((p.c + q.c) / 2 > limite) acima += p.t - q.t;
+    }
+  }
+  return { pico, primeiro, acima, excede: pico.c > limite * (1 + 1e-9) };
+}
+
+function AlertaToxicidade({ r, farmaco, entrada }) {
+  const ctox = farmaco?.c_toxica != null ? Number(farmaco.c_toxica) : null;
+  const cef = farmaco?.c_eficaz != null ? Number(farmaco.c_eficaz) : null;
+  if (ctox == null) return null;
+  const unica = entrada?.modo === "unica";
+  // junta a curva exibida e, se houver, o intervalo em estado estacionário
+  const a = analisarCurva(r.curva, ctox);
+  const ass = analisarCurva(r.curva_ss, ctox);
+  const maior = [a, ass].filter(Boolean).sort((x, y) => y.pico.c - x.pico.c)[0];
+  const itens = [];
+  if (maior && maior.excede) {
+    itens.push(
+      <Aviso key="tox" tipo="erro">
+        <strong>⚠ Dose tóxica: a concentração ultrapassa o limite tóxico.</strong>
+        <br />
+        {unica ? "Com esta dose única" : "Neste esquema"}, o pico chega a <strong>{fmt(maior.pico.c)} mg/L</strong> (em t = {fmt(maior.pico.t, 3)} h),
+        acima do limite tóxico de {fmt(ctox)} mg/L ({fmt(maior.pico.c / ctox, 3)}× o limite).
+        {maior.acima > 0 && <> A concentração fica acima do limite por cerca de {fmt(maior.acima, 3)} h no trecho mostrado.</>}
+        {" "}Reduza a dose ou, em múltiplas doses, aumente o intervalo τ.
+      </Aviso>
+    );
+  }
+  if (unica && cef != null && a && a.pico.c < cef) {
+    itens.push(
+      <Aviso key="ef" tipo="aviso">
+        Com esta dose única, o pico ({fmt(a.pico.c)} mg/L) <strong>não alcança o nível eficaz</strong> ({fmt(cef)} mg/L).
+      </Aviso>
+    );
+  }
+  return itens.length ? <>{itens}</> : null;
+}
+
 function Banner({ r, entrada }) {
   const g = r.regime;
   if (!g) {
@@ -154,6 +204,8 @@ function ComoFoiEscolhida({ r, farmaco }) {
   const linhas = (r.justificativa || "").split("\n").filter(Boolean);
   return (
     <Card titulo="Como a solução foi escolhida" className="como">
+      {g ? (
+        <>
       <h4>Problema de otimização</h4>
       <p>
         Queremos o <strong>maior intervalo τ</strong> entre doses (menos tomadas por dia) que mantenha o paciente na
@@ -163,6 +215,11 @@ function ComoFoiEscolhida({ r, farmaco }) {
         maximizar τ &nbsp; sujeito a &nbsp; Cmin,ss(τ) ≥ C_eficaz{cef != null && <> = {fmt(cef)} mg/L</>} &nbsp; e &nbsp;
         Cmax,ss(τ) ≤ C_tóxica{ctox != null && <> = {fmt(ctox)} mg/L</>}, &nbsp; τ ∈ [1; 48] h
       </p>
+
+        </>
+      ) : (
+        <p>Em dose única não há intervalo τ a otimizar: o sistema localiza o pico (Tmax e Cmax) pelo critério da derivada e compara com os limiares eficaz e tóxico.</p>
+      )}
 
       {g && g.tau_recomendado != null && (
         <>
@@ -220,7 +277,7 @@ export default function ResultadoView({ resultado: r, farmaco, entrada }) {
   const g = r.regime;
   const linhasLimiar = [];
   if (farmaco?.c_eficaz != null) linhasLimiar.push({ y: Number(farmaco.c_eficaz), rotulo: "C eficaz", cor: "#1b873f" });
-  if (farmaco?.c_toxica != null) linhasLimiar.push({ y: Number(farmaco.c_toxica), rotulo: "C tóxica", cor: "#c0392b" });
+  if (farmaco?.c_toxica != null) linhasLimiar.push({ y: Number(farmaco.c_toxica), rotulo: "C tóxica", cor: "#c0392b", destacarAcima: true });
 
   const temSS = Array.isArray(r.curva_ss) && r.curva_ss.length > 0;
   const serie = vista === "ss" && temSS
@@ -246,6 +303,8 @@ export default function ResultadoView({ resultado: r, farmaco, entrada }) {
       )}
 
       <Banner r={r} entrada={entrada} />
+
+      <AlertaToxicidade r={r} farmaco={farmaco} entrada={entrada} />
 
       {r.avisos && r.avisos.length > 0 && (
         <Aviso tipo="aviso">

@@ -96,6 +96,22 @@ export default function PkChart({ series, linhas = [] }) {
           <path key={s.nome} d={caminho(s.pontos)} fill="none" stroke={s.cor} strokeWidth="2.4" strokeLinejoin="round" />
         ))}
 
+        {linhas.filter((l) => l.destacarAcima).map((l) =>
+          series.map((sr) => {
+            // trechos da curva acima do limiar, em vermelho
+            const runs = [];
+            let atual = [];
+            sr.pontos.forEach((p) => {
+              if (p.c > l.y) atual.push(p);
+              else if (atual.length) { runs.push(atual); atual = []; }
+            });
+            if (atual.length) runs.push(atual);
+            return runs.map((run, i) => (
+              <path key={`${sr.nome}-${l.rotulo}-${i}`} d={caminho(run)} fill="none" stroke={l.cor} strokeWidth="3.6" strokeLinejoin="round" />
+            ));
+          })
+        )}
+
         {ponto && (
           <g pointerEvents="none">
             <line x1={sx(ponto.t)} x2={sx(ponto.t)} y1={M.t} y2={H - M.b} className="mira" />
@@ -116,6 +132,9 @@ export default function PkChart({ series, linhas = [] }) {
         {linhas.map((l) => (
           <span key={l.rotulo}><i className="tracejado" style={{ borderColor: l.cor }} />{l.rotulo}{l.y > ymax ? " (fora da escala)" : ""}</span>
         ))}
+        {linhas.some((l) => l.destacarAcima) && (
+          <span><i style={{ background: "#c0392b", height: 4 }} />trecho acima do limite tóxico</span>
+        )}
         {linhas.length > 0 && (
           <label className="check">
             <input type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} />
