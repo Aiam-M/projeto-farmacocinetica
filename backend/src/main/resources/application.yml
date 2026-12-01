@@ -38,7 +38,7 @@ pk:
   idade-max-anos: 120
   creatinina-min-mg-dl: 0.2
   creatinina-max-mg-dl: 15
-  cors-origens: ${CORS_ORIGENS:http://localhost:5173,http://localhost:3000}
+  cors-origens: ${CORS_ORIGENS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173}
 
 logging:
   level:
