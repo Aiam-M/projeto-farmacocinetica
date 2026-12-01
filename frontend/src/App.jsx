@@ -47,7 +47,7 @@ export default function App() {
         {aba !== "calcular" && <Outra key={aba} />}
       </main>
       <footer className="rodape">
-        Projeto acadêmico — Resolução Diferencial de Problemas · API: {API_URL}
+        Projeto acadêmico calculo 1
         <br />
         Valores ilustrativos; não substituem avaliação clínica.
       </footer>
